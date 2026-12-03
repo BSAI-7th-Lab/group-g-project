@@ -1,0 +1,14 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments and local secrets
+venv/
+.venv/
+.env
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3

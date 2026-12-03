@@ -8,8 +8,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.core.database import init_db
 from app.core.exceptions import register_exception_handlers
-from app.routers import system_router
+from app.routers import (
+    academic_router,
+    bookings_router,
+    system_router,
+    timetables_router,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,6 +29,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application startup and shutdown lifecycle hook."""
     settings = get_settings()
     logger.info("Starting %s (env=%s)", settings.APP_NAME, settings.APP_ENV)
+    if settings.AUTO_CREATE_TABLES:
+        init_db()
+        logger.info("Database initialized successfully.")
     yield
     logger.info("Shutting down %s", settings.APP_NAME)
 
@@ -49,6 +58,9 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(application)
     application.include_router(system_router)
+    application.include_router(academic_router, prefix=settings.API_V1_PREFIX)
+    application.include_router(timetables_router, prefix=settings.API_V1_PREFIX)
+    application.include_router(bookings_router, prefix=settings.API_V1_PREFIX)
 
     return application
 

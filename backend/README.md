@@ -1,7 +1,9 @@
-# University Makeup Class Finder — Backend (Phase 1)
+# University Makeup Class Finder — Backend (Phase 1 & Phase 2)
 
-FastAPI backend service for the **University Makeup Class Finder** system.  
-Phase 1 establishes the core project layout, configuration, CORS setup for the React frontend, global error handling, SQLAlchemy-ready database setup, and foundational system endpoints.
+FastAPI + SQLAlchemy backend service for the **University Makeup Class Finder** system.
+
+- **Phase 1** established the FastAPI app factory, CORS setup for React, global JSON error handling, and system health routes (`GET /`, `GET /health`).
+- **Phase 2** adds environment-based SQLite persistence, SQLAlchemy ORM models, Pydantic validation schemas, regular timetable management, makeup class booking APIs, and full schedule conflict detection.
 
 ## Project Structure
 
@@ -9,26 +11,45 @@ Phase 1 establishes the core project layout, configuration, CORS setup for the R
 backend/
 ├── app/
 │   ├── __init__.py
-│   ├── main.py                  # FastAPI app factory & Uvicorn entry point
+│   ├── main.py                      # FastAPI app factory, lifespan DB init, & router registration
 │   ├── core/
 │   │   ├── __init__.py
-│   │   ├── config.py            # Environment-backed Pydantic settings
-│   │   ├── database.py          # SQLAlchemy-ready engine, Base, SessionLocal & get_db
-│   │   └── exceptions.py        # Custom AppException & global JSON error handlers
+│   │   ├── config.py                # Environment-backed Pydantic settings
+│   │   ├── database.py              # SQLAlchemy engine, PRAGMA foreign_keys, SessionLocal, get_db, init_db
+│   │   └── exceptions.py            # Custom AppException & global JSON error handlers
 │   ├── models/
-│   │   └── __init__.py          # Future SQLAlchemy ORM models (Phase 2+)
+│   │   ├── __init__.py              # Exports all ORM models onto Base.metadata
+│   │   ├── academic.py              # Teacher, Course, StudentBatch
+│   │   ├── timetable.py             # RegularTimetable & DayOfWeek
+│   │   └── booking.py               # MakeupBooking & BookingStatus
 │   ├── schemas/
 │   │   ├── __init__.py
-│   │   └── common.py            # Pydantic response & error schemas
+│   │   ├── common.py                # RootResponse, HealthResponse, ErrorResponse
+│   │   ├── academic.py              # Teacher, Course, StudentBatch schemas
+│   │   ├── timetable.py             # RegularTimetableCreate / Read schemas
+│   │   └── booking.py               # MakeupBookingCreate / Cancel / Read schemas
 │   ├── services/
 │   │   ├── __init__.py
-│   │   └── health_service.py    # Business logic for system & health endpoints
+│   │   ├── health_service.py        # Root & live DB health check logic
+│   │   ├── academic_service.py      # Teacher, Course, and Batch management
+│   │   ├── timetable_service.py     # Regular timetable CRUD & date/weekday lookup
+│   │   ├── conflict_service.py      # Room, teacher, batch, duplicate & timetable clash detection
+│   │   ├── booking_service.py       # Transactional makeup booking creation, listing & cancellation
+│   │   └── seed_service.py          # Idempotent sample university data seeder
 │   └── routers/
 │       ├── __init__.py
-│       └── system.py            # GET / and GET /health endpoints
-├── .env.example                 # Sample environment configuration
-├── requirements.txt             # Python dependencies
-└── README.md                    # Setup and execution instructions
+│       ├── system.py                # GET / and GET /health
+│       ├── academic.py              # /api/v1/teachers, /courses, /batches
+│       ├── timetables.py            # /api/v1/timetables (+ /seed)
+│       └── bookings.py              # /api/v1/bookings (+ /{id}/cancel)
+├── tests/
+│   ├── __init__.py
+│   ├── test_database.py             # Milestone 1 DB configuration & initialization tests
+│   └── test_phase2_backend.py       # Phase 2 persistence, booking, and conflict detection tests
+├── .env.example                     # Sample environment configuration
+├── .gitignore                       # Ignores venv, .env, caches, and *.db files
+├── requirements.txt                 # Python dependencies
+└── README.md                        # Setup, API reference, and test instructions
 ```
 
 ## Prerequisites
@@ -48,14 +69,14 @@ backend/
 
    **Windows (PowerShell):**
    ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
    ```
 
    **macOS / Linux:**
    ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
+   python3 -m venv venv
+   source venv/bin/activate
    ```
 
 3. Install dependencies:
@@ -84,15 +105,62 @@ From inside the `backend/` directory:
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Once running, interactive API documentation is available at:
+On startup, `init_db()` automatically initializes all SQLite tables configured by `DATABASE_URL` when `AUTO_CREATE_TABLES=true`.
+
+Interactive API documentation:
 - **Swagger UI:** `http://127.0.0.1:8000/docs`
 - **ReDoc:** `http://127.0.0.1:8000/redoc`
 
-## Verification
+## Implemented APIs
 
-Check the root and health endpoints:
+### System
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | API metadata and documentation links |
+| `GET` | `/health` | Service and SQLite database connectivity check |
 
-```bash
-curl http://127.0.0.1:8000/
-curl http://127.0.0.1:8000/health
+### Academic Data (`/api/v1`)
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/teachers` | Register a teacher |
+| `GET` | `/api/v1/teachers` | List all teachers |
+| `POST` | `/api/v1/courses` | Register a course/subject |
+| `GET` | `/api/v1/courses` | List all courses |
+| `POST` | `/api/v1/batches` | Register a student batch (`BS Artificial Intelligence` / `BS Computer Science`, semesters `5` or `7`) |
+| `GET` | `/api/v1/batches` | List student batches (`program_name`, `semester` filters) |
+
+### Regular Timetable Management (`/api/v1/timetables`)
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/timetables` | Add a recurring regular timetable slot (validates overlaps) |
+| `GET` | `/api/v1/timetables` | List timetable slots (filter by `day_of_week`, `target_date`, `room_id`, `teacher_id`, `batch_id`, `course_id`) |
+| `GET` | `/api/v1/timetables/{timetable_id}` | Get a single timetable slot |
+| `DELETE` | `/api/v1/timetables/{timetable_id}` | Delete a timetable slot |
+| `POST` | `/api/v1/timetables/seed` | Idempotently seed sample teachers, courses, batches, and regular timetable entries |
+
+### Makeup Class Bookings (`/api/v1/bookings`)
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/bookings` | Create a makeup booking with full conflict detection |
+| `GET` | `/api/v1/bookings` | List bookings (filter by `booking_date`, `teacher_id`, `batch_id`, `course_id`, `room_id`, `status`) |
+| `GET` | `/api/v1/bookings/{booking_id}` | Get detailed booking information |
+| `PATCH` | `/api/v1/bookings/{booking_id}/cancel` | Cancel an active booking (`SCHEDULED` -> `CANCELLED`) and release the slot |
+
+## Conflict Detection Rules
+
+`POST /api/v1/bookings` acquires an immediate SQLite write lock and rejects overlapping requests (`HTTP 409 BOOKING_CONFLICT`) when any of the following occur:
+- **Duplicate Booking:** Identical active makeup booking already exists.
+- **Room Conflict:** Another active makeup booking uses the same `room_id` in an overlapping time window on that date.
+- **Teacher Conflict:** The `teacher_id` has an overlapping active makeup booking on that date.
+- **Batch Conflict:** The `batch_id` has an overlapping active makeup booking on that date.
+- **Regular Timetable Conflict:** The `room_id`, `teacher_id`, or `batch_id` is occupied in `regular_timetables` on that date's weekday (`Monday`–`Sunday`).
+
+*(Note: `room_id` references classrooms from Aiman's floor/room management module without duplicating Floor/Classroom models.)*
+
+## Running Tests
+
+From inside the `backend/` directory:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```

@@ -30,8 +30,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
     ]
 
-    # SQLite connection string prepared for upcoming database integration phase
+    # Database configuration (environment-driven, SQLite by default)
     DATABASE_URL: str = "sqlite:///./makeup_finder.db"
+    DATABASE_ECHO: bool = False
+    AUTO_CREATE_TABLES: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

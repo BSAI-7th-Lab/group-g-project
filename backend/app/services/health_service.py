@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from app.core.config import Settings
+from app.core.database import check_db_connection
 from app.schemas.common import HealthResponse, RootResponse
 
 
@@ -19,14 +20,11 @@ def get_root_info(settings: Settings) -> RootResponse:
 
 
 def get_health_status(settings: Settings) -> HealthResponse:
-    """Build application and database-readiness status for health checks."""
-    db_status = (
-        "configured (sqlite pending schema initialization)"
-        if settings.DATABASE_URL.startswith("sqlite")
-        else "configured"
-    )
+    """Build application and database-connectivity status for health checks."""
+    db_connected = check_db_connection()
+    db_status = "connected" if db_connected else "unavailable"
     return HealthResponse(
-        status="healthy",
+        status="healthy" if db_connected else "degraded",
         service=settings.APP_NAME,
         version=settings.APP_VERSION,
         environment=settings.APP_ENV,
