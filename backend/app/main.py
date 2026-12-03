@@ -13,6 +13,7 @@ from app.core.exceptions import register_exception_handlers
 from app.routers import (
     academic_router,
     bookings_router,
+    rooms_router,
     system_router,
     timetables_router,
 )
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(application)
     application.include_router(system_router)
+    application.include_router(rooms_router, prefix=settings.API_V1_PREFIX)
     application.include_router(academic_router, prefix=settings.API_V1_PREFIX)
     application.include_router(timetables_router, prefix=settings.API_V1_PREFIX)
     application.include_router(bookings_router, prefix=settings.API_V1_PREFIX)

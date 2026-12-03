@@ -14,13 +14,38 @@ from app.schemas.booking import (
     MakeupBookingRead,
 )
 from app.schemas.common import ErrorDetail, ErrorResponse, HealthResponse, RootResponse
+from app.schemas.room import (
+    AvailabilityResponse,
+    ClassroomAvailabilityRead,
+    ClassroomCreate,
+    ClassroomRead,
+    ClassroomUpdate,
+    ClassroomWithFloorRead,
+    FloorAvailabilityRead,
+    FloorCreate,
+    FloorRead,
+    FloorUpdate,
+    FloorWithClassroomsRead,
+    SlotAvailabilityRead,
+)
 from app.schemas.timetable import RegularTimetableCreate, RegularTimetableRead
 
 __all__ = [
+    "AvailabilityResponse",
+    "ClassroomAvailabilityRead",
+    "ClassroomCreate",
+    "ClassroomRead",
+    "ClassroomUpdate",
+    "ClassroomWithFloorRead",
     "CourseCreate",
     "CourseRead",
     "ErrorDetail",
     "ErrorResponse",
+    "FloorAvailabilityRead",
+    "FloorCreate",
+    "FloorRead",
+    "FloorUpdate",
+    "FloorWithClassroomsRead",
     "HealthResponse",
     "MakeupBookingCancel",
     "MakeupBookingCreate",
@@ -28,6 +53,7 @@ __all__ = [
     "RegularTimetableCreate",
     "RegularTimetableRead",
     "RootResponse",
+    "SlotAvailabilityRead",
     "StudentBatchCreate",
     "StudentBatchRead",
     "TeacherCreate",
