@@ -1,8 +1,20 @@
 """SQLAlchemy ORM models package.
 
-Future phases will define models here inheriting from `app.core.database.Base`:
-- Program / Semester (BS AI 5th & 7th, BS CS 5th & 7th)
-- Floor & Classroom (3 floors, 4 classrooms per floor)
-- RegularTimetableSlot (subjects, teachers, recurring weekday/time slots)
-- MakeupBooking (date-specific makeup class reservations and clash prevention)
+Importing this package registers all domain tables on `app.core.database.Base`.
+Floor and Classroom models belong to Aiman's room management module and are not
+duplicated here; timetable and booking models reference `room_id`.
 """
+
+from app.models.academic import Course, StudentBatch, Teacher
+from app.models.booking import BookingStatus, MakeupBooking
+from app.models.timetable import DayOfWeek, RegularTimetable
+
+__all__ = [
+    "BookingStatus",
+    "Course",
+    "DayOfWeek",
+    "MakeupBooking",
+    "RegularTimetable",
+    "StudentBatch",
+    "Teacher",
+]
