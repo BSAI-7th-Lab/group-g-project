@@ -44,6 +44,7 @@ from app.services.timetable_service import (
     get_timetable_conflicts_for_date,
     get_timetable_entry_or_404,
     list_timetable_entries,
+    update_timetable_entry,
 )
 
 __all__ = [
@@ -83,4 +84,5 @@ __all__ = [
     "seed_university_data",
     "update_classroom",
     "update_floor",
+    "update_timetable_entry",
 ]

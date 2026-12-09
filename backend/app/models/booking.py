@@ -11,6 +11,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.academic import Course, StudentBatch, Teacher
+    from app.models.room import Classroom
     from app.models.timetable import RegularTimetable
 
 
@@ -50,9 +51,10 @@ class MakeupBooking(Base):
         nullable=False,
         index=True,
     )
-    # References Aiman's classroom/room module once merged; kept as an indexed integer ID
-    # to avoid duplicating Floor/Classroom models owned by the room management module.
-    room_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    # Foreign key to Aiman's Classroom model
+    room_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("classrooms.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
 
     # Optional link to the regular timetable entry that this makeup session compensates.
     regular_timetable_id: Mapped[Optional[int]] = mapped_column(
@@ -82,6 +84,9 @@ class MakeupBooking(Base):
     )
     batch: Mapped["StudentBatch"] = relationship(
         "StudentBatch", back_populates="makeup_bookings"
+    )
+    room: Mapped["Classroom"] = relationship(
+        "Classroom", back_populates="makeup_bookings"
     )
     regular_timetable: Mapped[Optional["RegularTimetable"]] = relationship(
         "RegularTimetable", back_populates="makeup_bookings"

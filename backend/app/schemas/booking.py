@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.booking import BookingStatus
 from app.schemas.academic import CourseRead, StudentBatchRead, TeacherRead
+from app.schemas.room import ClassroomRead
 from app.schemas.timetable import RegularTimetableRead
 
 
@@ -70,4 +71,5 @@ class MakeupBookingRead(BaseModel):
     teacher: Optional[TeacherRead] = None
     course: Optional[CourseRead] = None
     batch: Optional[StudentBatchRead] = None
+    room: Optional[ClassroomRead] = None
     regular_timetable: Optional[RegularTimetableRead] = None

@@ -28,7 +28,11 @@ from app.schemas.room import (
     FloorWithClassroomsRead,
     SlotAvailabilityRead,
 )
-from app.schemas.timetable import RegularTimetableCreate, RegularTimetableRead
+from app.schemas.timetable import (
+    RegularTimetableCreate,
+    RegularTimetableRead,
+    RegularTimetableUpdate,
+)
 
 __all__ = [
     "AvailabilityResponse",
@@ -52,6 +56,7 @@ __all__ = [
     "MakeupBookingRead",
     "RegularTimetableCreate",
     "RegularTimetableRead",
+    "RegularTimetableUpdate",
     "RootResponse",
     "SlotAvailabilityRead",
     "StudentBatchCreate",

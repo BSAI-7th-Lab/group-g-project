@@ -17,6 +17,7 @@ from app.services.academic_service import (
     get_teacher_or_404,
 )
 from app.services.conflict_service import ensure_no_booking_conflicts
+from app.services.room_service import get_classroom_or_404
 from app.services.timetable_service import get_timetable_entry_or_404
 
 
@@ -32,40 +33,49 @@ def create_makeup_booking(
 ) -> MakeupBooking:
     """Validate entities & schedule conflicts, then persist a makeup booking."""
     _acquire_sqlite_write_lock(db)
-
-    get_teacher_or_404(db, payload.teacher_id)
-    get_course_or_404(db, payload.course_id)
-    get_batch_or_404(db, payload.batch_id)
-
-    if payload.regular_timetable_id is not None:
-        get_timetable_entry_or_404(db, payload.regular_timetable_id)
-
-    ensure_no_booking_conflicts(
-        db,
-        booking_date=payload.booking_date,
-        start_time=payload.start_time,
-        end_time=payload.end_time,
-        room_id=payload.room_id,
-        teacher_id=payload.teacher_id,
-        batch_id=payload.batch_id,
-        course_id=payload.course_id,
-    )
-
-    booking = MakeupBooking(
-        booking_date=payload.booking_date,
-        start_time=payload.start_time,
-        end_time=payload.end_time,
-        teacher_id=payload.teacher_id,
-        course_id=payload.course_id,
-        batch_id=payload.batch_id,
-        room_id=payload.room_id,
-        regular_timetable_id=payload.regular_timetable_id,
-        reason=payload.reason,
-        status=BookingStatus.SCHEDULED.value,
-    )
     try:
+        get_teacher_or_404(db, payload.teacher_id)
+        get_course_or_404(db, payload.course_id)
+        get_batch_or_404(db, payload.batch_id)
+        classroom = get_classroom_or_404(db, payload.room_id)
+        if not classroom.is_active:
+            raise AppException(
+                message=f"Classroom {payload.room_id} is currently inactive.",
+                status_code=status.HTTP_409_CONFLICT,
+                error_code="CLASSROOM_INACTIVE",
+            )
+
+        if payload.regular_timetable_id is not None:
+            get_timetable_entry_or_404(db, payload.regular_timetable_id)
+
+        ensure_no_booking_conflicts(
+            db,
+            booking_date=payload.booking_date,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            room_id=payload.room_id,
+            teacher_id=payload.teacher_id,
+            batch_id=payload.batch_id,
+            course_id=payload.course_id,
+        )
+
+        booking = MakeupBooking(
+            booking_date=payload.booking_date,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            teacher_id=payload.teacher_id,
+            course_id=payload.course_id,
+            batch_id=payload.batch_id,
+            room_id=payload.room_id,
+            regular_timetable_id=payload.regular_timetable_id,
+            reason=payload.reason,
+            status=BookingStatus.SCHEDULED.value,
+        )
         db.add(booking)
         db.commit()
+    except AppException:
+        db.rollback()
+        raise
     except IntegrityError as exc:
         db.rollback()
         raise AppException(
@@ -92,6 +102,7 @@ def list_bookings(
         joinedload(MakeupBooking.teacher),
         joinedload(MakeupBooking.course),
         joinedload(MakeupBooking.batch),
+        joinedload(MakeupBooking.room),
         joinedload(MakeupBooking.regular_timetable),
     )
 
@@ -120,6 +131,7 @@ def get_booking_or_404(db: Session, booking_id: int) -> MakeupBooking:
             joinedload(MakeupBooking.teacher),
             joinedload(MakeupBooking.course),
             joinedload(MakeupBooking.batch),
+            joinedload(MakeupBooking.room),
             joinedload(MakeupBooking.regular_timetable),
         )
         .where(MakeupBooking.id == booking_id)

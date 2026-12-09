@@ -12,6 +12,7 @@ from app.core.database import Base
 if TYPE_CHECKING:
     from app.models.academic import Course, StudentBatch, Teacher
     from app.models.booking import MakeupBooking
+    from app.models.room import Classroom
 
 
 class DayOfWeek(str, Enum):
@@ -55,9 +56,10 @@ class RegularTimetable(Base):
         nullable=False,
         index=True,
     )
-    # References Aiman's classroom/room module once merged; kept as an indexed integer ID
-    # to avoid duplicating Floor/Classroom models owned by the room management module.
-    room_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    # Foreign key to Aiman's Classroom model
+    room_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("classrooms.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
@@ -71,6 +73,9 @@ class RegularTimetable(Base):
     )
     batch: Mapped["StudentBatch"] = relationship(
         "StudentBatch", back_populates="timetable_slots"
+    )
+    room: Mapped["Classroom"] = relationship(
+        "Classroom", back_populates="timetable_slots"
     )
     makeup_bookings: Mapped[List["MakeupBooking"]] = relationship(
         "MakeupBooking", back_populates="regular_timetable"

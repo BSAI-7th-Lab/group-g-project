@@ -7,15 +7,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.academic import Course, StudentBatch, Teacher
+from app.models.room import Classroom
 from app.models.timetable import DayOfWeek, RegularTimetable
+from app.services.room_service import seed_floors_and_classrooms
 
 
 def seed_university_data(db: Session) -> Dict[str, int]:
-    """Populate initial batches, teachers, courses, and sample regular timetable entries.
+    """Populate floors/classrooms (3x4), teachers, courses, batches, and sample timetables.
 
-    Assumes 3 university floors with 4 classrooms per floor (room_id 1..12) managed
-    by Aiman's room module. Safe to run multiple times without creating duplicates.
+    Safe to run multiple times without creating duplicates.
     """
+    room_seed_stats = seed_floors_and_classrooms(db)
+
+    classrooms = list(db.scalars(select(Classroom)).all())
+    room_by_number: Dict[str, Classroom] = {
+        room.room_number: room for room in classrooms
+    }
+
     teachers_spec = [
         ("FAC-101", "Dr. Ayesha Khan", "ayesha.khan@university.edu", "Artificial Intelligence"),
         ("FAC-102", "Prof. Bilal Ahmed", "bilal.ahmed@university.edu", "Computer Science"),
@@ -75,24 +83,25 @@ def seed_university_data(db: Session) -> Dict[str, int]:
             batches_created += 1
         batch_by_code[batch_code] = batch
 
-    # Sample regular timetable across floors 1..3 (room_id 1..12)
+    # Sample regular timetable using classrooms from Aiman's 3-floor x 4-room layout
     timetable_spec = [
-        (DayOfWeek.MONDAY.value, time(9, 0), time(10, 30), "FAC-101", "AI-301", "BSAI-5A", 1),
-        (DayOfWeek.MONDAY.value, time(10, 30), time(12, 0), "FAC-103", "AI-401", "BSAI-7A", 5),
-        (DayOfWeek.TUESDAY.value, time(9, 0), time(10, 30), "FAC-102", "CS-302", "BSCS-5A", 2),
-        (DayOfWeek.WEDNESDAY.value, time(11, 0), time(12, 30), "FAC-104", "CS-402", "BSCS-7A", 9),
+        (DayOfWeek.MONDAY.value, time(8, 30), time(10, 0), "FAC-101", "AI-301", "BSAI-5A", "101"),
+        (DayOfWeek.MONDAY.value, time(10, 0), time(11, 30), "FAC-103", "AI-401", "BSAI-7A", "201"),
+        (DayOfWeek.TUESDAY.value, time(8, 30), time(10, 0), "FAC-102", "CS-302", "BSCS-5A", "102"),
+        (DayOfWeek.WEDNESDAY.value, time(11, 30), time(13, 0), "FAC-104", "CS-402", "BSCS-7A", "301"),
     ]
     timetables_created = 0
-    for day, start, end, t_code, c_code, b_code, room_id in timetable_spec:
+    for day, start, end, t_code, c_code, b_code, room_num in timetable_spec:
         t_id = teacher_by_code[t_code].id
         c_id = course_by_code[c_code].id
         b_id = batch_by_code[b_code].id
+        r_id = room_by_number[room_num].id
         exists = db.scalar(
             select(RegularTimetable).where(
                 RegularTimetable.day_of_week == day,
                 RegularTimetable.start_time == start,
                 RegularTimetable.end_time == end,
-                RegularTimetable.room_id == room_id,
+                RegularTimetable.room_id == r_id,
             )
         )
         if not exists:
@@ -104,13 +113,15 @@ def seed_university_data(db: Session) -> Dict[str, int]:
                     teacher_id=t_id,
                     course_id=c_id,
                     batch_id=b_id,
-                    room_id=room_id,
+                    room_id=r_id,
                 )
             )
             timetables_created += 1
 
     db.commit()
     return {
+        "floors_created": room_seed_stats["floors_created"],
+        "classrooms_created": room_seed_stats["classrooms_created"],
         "teachers_created": teachers_created,
         "courses_created": courses_created,
         "batches_created": batches_created,

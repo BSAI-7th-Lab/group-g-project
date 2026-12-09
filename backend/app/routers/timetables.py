@@ -8,13 +8,18 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.timetable import DayOfWeek
-from app.schemas.timetable import RegularTimetableCreate, RegularTimetableRead
+from app.schemas.timetable import (
+    RegularTimetableCreate,
+    RegularTimetableRead,
+    RegularTimetableUpdate,
+)
 from app.services.seed_service import seed_university_data
 from app.services.timetable_service import (
     create_timetable_entry,
     delete_timetable_entry,
     get_timetable_entry_or_404,
     list_timetable_entries,
+    update_timetable_entry,
 )
 
 router = APIRouter(prefix="/timetables", tags=["Regular Timetables"])
@@ -76,6 +81,21 @@ def get_timetable_endpoint(
 ) -> RegularTimetableRead:
     """Retrieve details for a single regular timetable entry."""
     return get_timetable_entry_or_404(db, timetable_id)
+
+
+@router.patch(
+    "/{timetable_id}",
+    response_model=RegularTimetableRead,
+    status_code=status.HTTP_200_OK,
+    summary="Update Regular Timetable Entry",
+)
+def update_timetable_endpoint(
+    timetable_id: int,
+    payload: RegularTimetableUpdate,
+    db: Session = Depends(get_db),
+) -> RegularTimetableRead:
+    """Update an existing regular timetable slot with clash validation."""
+    return update_timetable_entry(db, timetable_id, payload)
 
 
 @router.delete(
