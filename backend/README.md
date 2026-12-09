@@ -19,33 +19,39 @@ backend/
 │   │   └── exceptions.py            # Custom AppException & global JSON error handlers
 │   ├── models/
 │   │   ├── __init__.py              # Exports all ORM models onto Base.metadata
-│   │   ├── academic.py              # Teacher, Course, StudentBatch
-│   │   ├── timetable.py             # RegularTimetable & DayOfWeek
-│   │   └── booking.py               # MakeupBooking & BookingStatus
+│   │   ├── room.py                  # Floor and Classroom models (Aiman)
+│   │   ├── academic.py              # Teacher, Course, StudentBatch (Neha)
+│   │   ├── timetable.py             # RegularTimetable & DayOfWeek (Neha)
+│   │   └── booking.py               # MakeupBooking & BookingStatus (Neha)
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── common.py                # RootResponse, HealthResponse, ErrorResponse
-│   │   ├── academic.py              # Teacher, Course, StudentBatch schemas
-│   │   ├── timetable.py             # RegularTimetableCreate / Read schemas
-│   │   └── booking.py               # MakeupBookingCreate / Cancel / Read schemas
+│   │   ├── room.py                  # Floor, Classroom & Availability schemas (Aiman)
+│   │   ├── academic.py              # Teacher, Course, StudentBatch schemas (Neha)
+│   │   ├── timetable.py             # RegularTimetableCreate / Read schemas (Neha)
+│   │   └── booking.py               # MakeupBookingCreate / Cancel / Read schemas (Neha)
 │   ├── services/
 │   │   ├── __init__.py
 │   │   ├── health_service.py        # Root & live DB health check logic
-│   │   ├── academic_service.py      # Teacher, Course, and Batch management
-│   │   ├── timetable_service.py     # Regular timetable CRUD & date/weekday lookup
-│   │   ├── conflict_service.py      # Room, teacher, batch, duplicate & timetable clash detection
-│   │   ├── booking_service.py       # Transactional makeup booking creation, listing & cancellation
+│   │   ├── room_service.py          # Floor/Classroom CRUD & date-based slot availability (Aiman)
+│   │   ├── academic_service.py      # Teacher, Course, and Batch management (Neha)
+│   │   ├── timetable_service.py     # Regular timetable CRUD & date/weekday lookup (Neha)
+│   │   ├── conflict_service.py      # Room, teacher, batch, duplicate & timetable clash detection (Neha)
+│   │   ├── booking_service.py       # Transactional makeup booking creation, listing & cancellation (Neha)
 │   │   └── seed_service.py          # Idempotent sample university data seeder
 │   └── routers/
 │       ├── __init__.py
 │       ├── system.py                # GET / and GET /health
-│       ├── academic.py              # /api/v1/teachers, /courses, /batches
-│       ├── timetables.py            # /api/v1/timetables (+ /seed)
-│       └── bookings.py              # /api/v1/bookings (+ /{id}/cancel)
+│       ├── rooms.py                 # /api/v1/floors, /classrooms, /rooms/availability (Aiman)
+│       ├── academic.py              # /api/v1/teachers, /courses, /batches (Neha)
+│       ├── timetables.py            # /api/v1/timetables (+ /seed) (Neha)
+│       └── bookings.py              # /api/v1/bookings (+ /{id}/cancel) (Neha)
 ├── tests/
 │   ├── __init__.py
-│   ├── test_database.py             # Milestone 1 DB configuration & initialization tests
-│   └── test_phase2_backend.py       # Phase 2 persistence, booking, and conflict detection tests
+│   ├── test_database.py             # DB configuration & initialization tests
+│   ├── test_http_endpoints.py       # Full HTTP E2E tests against live Uvicorn server
+│   ├── test_phase2_backend.py       # Persistence, timetable, booking & conflict tests
+│   └── test_rooms_and_integration.py # Floor/classroom CRUD, slot availability & FK integration tests
 ├── .env.example                     # Sample environment configuration
 ├── .gitignore                       # Ignores venv, .env, caches, and *.db files
 ├── requirements.txt                 # Python dependencies
@@ -119,6 +125,23 @@ Interactive API documentation:
 | `GET` | `/` | API metadata and documentation links |
 | `GET` | `/health` | Service and SQLite database connectivity check |
 
+### Floors, Classrooms & Room Availability (`/api/v1`)
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/floors` | Create a university floor |
+| `GET` | `/api/v1/floors` | List all floors with nested classrooms |
+| `GET` | `/api/v1/floors/{floor_id}` | Get floor details |
+| `PATCH` | `/api/v1/floors/{floor_id}` | Update floor details |
+| `DELETE` | `/api/v1/floors/{floor_id}` | Delete a floor |
+| `POST` | `/api/v1/classrooms` | Create a classroom on a floor |
+| `GET` | `/api/v1/classrooms` | List classrooms (filter by `floor_id`, `is_active`, `min_capacity`, `room_type`) |
+| `POST` | `/api/v1/classrooms/seed` | Idempotently seed 3 floors and 12 classrooms (4 per floor) |
+| `GET` | `/api/v1/classrooms/{classroom_id}` | Get classroom details |
+| `PATCH` | `/api/v1/classrooms/{classroom_id}` | Update classroom details |
+| `DELETE` | `/api/v1/classrooms/{classroom_id}` | Delete a classroom |
+| `GET` | `/api/v1/rooms/availability` | View available floors, classrooms, and time slots for a `target_date` |
+| `GET` | `/api/v1/classrooms/{classroom_id}/slots` | View time slot availability for a specific classroom on `target_date` |
+
 ### Academic Data (`/api/v1`)
 | Method | Path | Description |
 | :--- | :--- | :--- |
@@ -135,6 +158,7 @@ Interactive API documentation:
 | `POST` | `/api/v1/timetables` | Add a recurring regular timetable slot (validates overlaps) |
 | `GET` | `/api/v1/timetables` | List timetable slots (filter by `day_of_week`, `target_date`, `room_id`, `teacher_id`, `batch_id`, `course_id`) |
 | `GET` | `/api/v1/timetables/{timetable_id}` | Get a single timetable slot |
+| `PATCH` | `/api/v1/timetables/{timetable_id}` | Update an existing timetable slot (validates overlaps) |
 | `DELETE` | `/api/v1/timetables/{timetable_id}` | Delete a timetable slot |
 | `POST` | `/api/v1/timetables/seed` | Idempotently seed sample teachers, courses, batches, and regular timetable entries |
 
@@ -155,7 +179,7 @@ Interactive API documentation:
 - **Batch Conflict:** The `batch_id` has an overlapping active makeup booking on that date.
 - **Regular Timetable Conflict:** The `room_id`, `teacher_id`, or `batch_id` is occupied in `regular_timetables` on that date's weekday (`Monday`–`Sunday`).
 
-*(Note: `room_id` references classrooms from Aiman's floor/room management module without duplicating Floor/Classroom models.)*
+*(Note: `room_id` in `regular_timetables` and `makeup_bookings` integrates directly with Aiman's `classrooms.id` foreign key.)*
 
 ## Running Tests
 
