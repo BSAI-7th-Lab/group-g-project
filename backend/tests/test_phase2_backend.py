@@ -32,11 +32,13 @@ from app.routers.timetables import (
     get_timetable_endpoint,
     list_timetables_endpoint,
     seed_timetable_data_endpoint,
+    update_timetable_endpoint,
 )
 from app.schemas.academic import CourseCreate, StudentBatchCreate, TeacherCreate
 from app.schemas.booking import MakeupBookingCancel, MakeupBookingCreate
-from app.schemas.timetable import RegularTimetableCreate
+from app.schemas.timetable import RegularTimetableCreate, RegularTimetableUpdate
 from app.services.health_service import get_root_info
+from app.services.room_service import seed_floors_and_classrooms
 
 
 class Phase2BackendTests(unittest.TestCase):
@@ -51,6 +53,9 @@ class Phase2BackendTests(unittest.TestCase):
             autocommit=False, autoflush=False, bind=self.engine
         )
         self.db = self.SessionFactory()
+
+        # Seed Aiman's 3 floors x 4 classrooms so room_id 1..12 satisfy FK constraints
+        seed_floors_and_classrooms(self.db)
 
         # Seed two teachers, two courses, two batches, and one Monday regular timetable slot
         self.teacher_1 = create_teacher_endpoint(
@@ -159,7 +164,7 @@ class Phase2BackendTests(unittest.TestCase):
             )
         self.assertEqual(ctx.exception.status_code, 409)
 
-        # Create and delete a non-conflicting Tuesday slot
+        # Create, update, and delete a non-conflicting Tuesday slot
         tue_slot = create_timetable_endpoint(
             RegularTimetableCreate(
                 day_of_week=DayOfWeek.TUESDAY,
@@ -172,6 +177,27 @@ class Phase2BackendTests(unittest.TestCase):
             ),
             self.db,
         )
+        updated_tue = update_timetable_endpoint(
+            tue_slot.id,
+            RegularTimetableUpdate(start_time=time(9, 30), end_time=time(11, 0)),
+            self.db,
+        )
+        self.assertEqual(updated_tue.start_time, time(9, 30))
+
+        # Updating Tuesday slot onto occupied Monday slot must fail with 409
+        with self.assertRaises(AppException) as update_conflict:
+            update_timetable_endpoint(
+                tue_slot.id,
+                RegularTimetableUpdate(
+                    day_of_week=DayOfWeek.MONDAY,
+                    start_time=time(9, 0),
+                    end_time=time(10, 0),
+                    room_id=1,
+                ),
+                self.db,
+            )
+        self.assertEqual(update_conflict.exception.status_code, 409)
+
         delete_timetable_endpoint(tue_slot.id, self.db)
         with self.assertRaises(AppException) as missing_ctx:
             get_timetable_endpoint(tue_slot.id, self.db)

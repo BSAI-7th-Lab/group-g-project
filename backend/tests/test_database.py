@@ -31,6 +31,13 @@ class DatabaseConfigurationTests(unittest.TestCase):
         self.assertEqual(custom.DATABASE_URL, "sqlite:///:memory:")
         self.assertTrue(custom.DATABASE_ECHO)
 
+        env_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)), ".env.example"
+        )
+        from_example = Settings(_env_file=env_path)
+        self.assertIn("http://localhost:5173", from_example.CORS_ORIGINS)
+        self.assertIn("http://localhost:3000", from_example.CORS_ORIGINS)
+
     def test_sqlite_engine_enables_foreign_keys_and_creates_all_tables(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_init.db")
@@ -45,6 +52,8 @@ class DatabaseConfigurationTests(unittest.TestCase):
                 table_names = set(inspect(test_engine).get_table_names())
                 self.assertTrue(
                     {
+                        "floors",
+                        "classrooms",
                         "teachers",
                         "courses",
                         "student_batches",
